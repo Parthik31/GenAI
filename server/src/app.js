@@ -4,16 +4,28 @@ import cors from "cors";
 
 const app = express();
 
+// Automatically parse the CLIENT_URLS from Render and remove any accidental trailing slashes
 const allowedOrigins = (process.env.CLIENT_URLS || "http://localhost:5173")
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, "")) // Strips ending slash if it exists
     .filter(Boolean);
 
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
+
+// Robust CORS configuration for Netlify/Render communication
 app.use(cors({
-    origin: allowedOrigins,
-    credentials: true
+    origin: function (origin, callback) {
+        // Allow requests with no origin (like mobile apps or curl requests)
+        if (!origin) return callback(null, true);
+        
+        if (allowedOrigins.indexOf(origin) !== -1 || allowedOrigins.includes('*')) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
+    credentials: true // Strictly required for Netlify to accept your login cookies
 }));
 
 /* Import all routes */
